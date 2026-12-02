@@ -1,6 +1,6 @@
 # t3-quick-launcher: v1 spec
 
-Status: design confirmed 2026-12-02. Not built yet.
+Status: design confirmed 2026-12-02. Not built yet. Build step 1 done the same day (see "Step 1 results").
 
 ## Purpose
 
@@ -123,6 +123,79 @@ Checked on `tinydell` on 2026-12-02, Desktop CLI `0.1.14-nightly.20261202.5611`.
 | No action is assigned to `Meta+Space` | KDE `kglobalaccel` over D-Bus |
 | Handy uses `Ctrl+Space`, paste method `external_script`, typing tool `ydotool` | `~/.local/share/com.pais.handy/settings_store.json` |
 | Quickshell 0.3.1 is installed and an `ii` config already exists, so the launcher needs its own config | `qs --version`, `~/.config/quickshell/` |
+
+## Step 1 results
+
+Tested on `tinydell` on 2026-12-02, Desktop CLI `0.1.14-nightly.20261202.5611`, in throwaway projects, with `T3CODE_*` variables from the calling agent removed. Source for every row: that test run (CLI output, and T3's database read read-only).
+
+**Permission decision (2026-12-02): `full-access` is accepted.** Every launcher prompt runs without approval requests. The design is unchanged.
+
+### Permission mode
+
+| Check | Result |
+|---|---|
+| Mode of a CLI-started thread | `full-access`, on all 6 test threads |
+| Behaviour | A shell write inside the project and one outside it both ran with no approval request |
+| Choosing another mode | `thread start` and `thread send` have no flag for it |
+| Local Claude setting | `~/.claude/settings.json` has `permissions.defaultMode: auto`. The threads still ran as `full-access` |
+
+Consequence: any prompt sent from the launcher can run commands and change files anywhere the user account can, without asking. With the Claude model tested, "needs you" was triggered by a question. No approval request occurred.
+
+### Model
+
+A project with no default (`default_model_selection_json` empty) ran `claude-sonnet-5-5` on `claudeAgent`. This matches `defaultModelSelection` in T3's settings. The setting was not changed to prove it is the source.
+
+### `--wait --json`
+
+One JSON line on stdout, printed only when the wait ends:
+
+```json
+{"threadId":"mcp:<uuid>","runId":"run:thread:mcp%3A<uuid>:ordinal:1","status":"completed","reply":"...","error":null}
+```
+
+| Case | Exit | Output |
+|---|---|---|
+| Completed | 0 | `status: completed`, `reply` is the text |
+| Agent asks a question | 2 | `status: waiting`, `reply: null`, plus a message on stderr |
+| Unknown model or `--worktree` ref | 1 | Plain text on stderr, **no JSON**, no thread created |
+| Agent waits on its own background command | 0 | The wait continues, and returns the later run's reply (`ordinal:2`) |
+
+A run that fails after it has started was not tested.
+
+### When the thread id is available
+
+| Invocation | Thread id |
+|---|---|
+| `start --json` (no `--wait`) | Returns after about 0.9 s with `threadId`, `projectId`, `runId` |
+| `start --wait --json` | Only when the wait ends |
+| `start --wait` (text) | `Thread <id>` on stderr after about 0.9 s, reply on stdout at the end |
+
+### `thread show --json`
+
+Top-level keys: `thread`, `messages`, `error`.
+
+| Observed `thread.status` | Other fields | Meaning |
+|---|---|---|
+| `running` | `pendingRequestCount: 0` | Working |
+| `running` | `pendingRequestCount: 1` | **Needs you** (question pending) |
+| `waiting` | `pendingRequestCount: 0`, `pendingBackgroundTasks` not empty | Still working, **not** "needs you" |
+| `completed` | | Finished |
+| `interrupted` | | Stopped |
+
+`status: waiting` therefore means different things in `--wait` output and in `thread show`. Use `pendingRequestCount` to detect "needs you" when polling.
+
+### Worktrees
+
+| Check | Result |
+|---|---|
+| `--worktree <commit>` | New worktree in `~/.t3-desktop/worktrees/<folder name>/t3-<id>`, on a new branch `t3/<name from the message>`, at that commit |
+| Uncommitted changes | Neither the modified nor the untracked file's changes were carried over. The original folder was left as it was |
+| Git project **without** `--worktree` | **Still got a new worktree.** T3's `defaultThreadEnvMode` is `worktree` |
+| Non-git project without `--worktree` | Ran in the project folder |
+| `--worktree` on a non-git project | Exit 1, no thread created |
+| Follow-up with `thread send` | Stayed in the same worktree |
+
+The Quick project therefore runs in its own folder only while `~/Projects/quick` is not a git repository (or if T3's setting for it is changed).
 
 ## Not in v1
 
