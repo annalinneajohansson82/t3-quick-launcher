@@ -1,12 +1,18 @@
 # t3-quick-launcher
 
-A lightweight, Wayland-portable quick-start pop-up launcher for T3 Code, inspired by Ulauncher and Albert.
+A lightweight quick-start pop-up launcher for T3 Code, inspired by Ulauncher and Albert.
 
-## Initial direction (pre-spec)
+**Status:** v1 designed, not built yet. Full details: [docs/spec.md](docs/spec.md).
 
-- **UI:** Small Quickshell (`wlr-layer-shell`) pop-up triggered by a desktop shortcut. Works on KDE Plasma Wayland and any other `wlr-layer-shell` Wayland compositor (Hyprland, niri, Sway, COSMIC).
-- **Backend:** Calls the local `t3` CLI (`t3 thread start`, `t3 thread send`, `t3 app`) against the running T3 Desktop server.
-- **Routing:** Plain text starts a fresh thread in one default project (auto-titled, using the project's default model). `@project <prompt>` routes to a matching project alias.
-- **After Enter:** Stays open with a spinner, displays the reply in the pop-up, allows follow-up messages, and offers an "Open in T3" action. Pressing Escape dismisses the pop-up while letting the run finish in the background with a desktop notification (`notify-send`).
-- **Voice:** Designed so Handy dictation can type directly into the focused input box for review before sending.
-- **Deferred to v2:** Model preset pills (`Fast` / `Default` / `Deep`) and picking older threads from the bar.
+## v1 in short
+
+- **UI:** Small Quickshell (`wlr-layer-shell`) pop-up on `Meta+Space`. Built and tested for KDE Plasma Wayland. Other `wlr-layer-shell` compositors are untested.
+- **Backend:** The local `t3` CLI against the T3 Desktop server. The project list is read from T3's database, read-only.
+- **Sending:** `Enter` waits and shows the reply, with follow-ups. `Ctrl+Enter` sends and closes. `Escape` closes while the run continues.
+- **Routing:** Plain text starts a thread in the Quick project (`~/Projects/quick`). `@project <prompt>` goes to that project, in a new worktree if it uses git.
+- **Attention:** Desktop notifications for finished, failed and "needs you". Approvals and questions are answered in T3.
+- **Voice:** Handy dictation types into the input box for review before sending.
+
+## Not in v1
+
+Model presets, picking older threads, streaming replies, answering approvals in the pop-up, and support for other users.
