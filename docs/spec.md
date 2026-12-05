@@ -1,6 +1,6 @@
 # t3-quick-launcher: v1 spec
 
-Status: design confirmed 2026-12-02. Not built yet. Build steps 1 and 2 done the same day (see "Step 1 results" and "Step 2 results").
+Status: design confirmed 2026-12-02. Not built yet. Build steps 1 and 2 done 2026-12-02; build step 3 done 2026-12-05 (see "Step 1 results", "Step 2 results", and "Step 3 results").
 
 ## Purpose
 
@@ -243,6 +243,23 @@ With T3 already running, `t3 app` does not bring the window forward, so the laun
 - Loaded with `qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript <file> <name>`, run with `org.kde.kwin.Script.run` on `/Scripting/Script<id>`, then `unloadScript <name>`.
 - KDE only. On other compositors the window is expected to stay where it is.
 - Not tested from the pop-up itself. Check it in build step 5.
+
+## Step 3 results
+
+Tested on `tinydell` on 2026-12-05, KDE Plasma on Wayland (`wayland-1`), Quickshell `0.3.1` (throwaway `shell.qml` run with `qs -p`, `~/.config/quickshell/` untouched), Handy `0.10.2`, and `ydotoold`. Sources: Quickshell log, Handy log (`~/.local/share/com.pais.handy/logs/handy.log`), `~/.local/share/com.pais.handy/settings_store.json`, and `~/.local/bin/handy-paste`.
+
+**Result (2026-12-05): passed.** Dictated text reached the `wlr-layer-shell` input box and was not sent automatically. The design is unchanged.
+
+| Check | Result |
+|---|---|
+| Surface setup | `PanelWindow` with `WlrLayer.Overlay`, `WlrKeyboardFocus.Exclusive`, `exclusiveZone: 0`, and a `TextArea` calling `forceActiveFocus()` on load |
+| Focus on open | `activeFocus` became `true` automatically on launch, without clicking |
+| `Ctrl+Space` global shortcut | Reached Handy while the `WlrKeyboardFocus.Exclusive` surface had focus (toggle start and stop both worked). The key events also reached the `TextArea` (`text: "\u0000"`) without inserting characters |
+| Dictated text delivery | Handy ran `~/.local/bin/handy-paste`, which wrote the transcript with `wl-copy` and sent `Ctrl+V` through `ydotool` (`29:1 47:1 47:0 29:0`). `"Testing handy dictation. "` appeared in the `TextArea` (trailing space from Handy's `append_trailing_space: true`) |
+| Auto-submit | **None.** `handy-paste` has `AUTO_SUBMIT=0` and Handy has `auto_submit: false`; Handy sent no `Return` key |
+| Focus switching | Even with `WlrKeyboardFocus.Exclusive`, KWin allowed focus to leave the surface and return on click |
+
+- Quickshell printed a startup warning that `quickshell-git` (`0.3.1`) was built against Qt `6.11.2` while the system has Qt `6.12.1`. It did not crash during the test, but rebuilding the AUR package is worth keeping in mind if crashes appear later.
 
 ## Not in v1
 
