@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Command-line entrypoint for the T3 Quick Launcher CLI wrapper."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from t3_launcher.cli import (
+    ensure_quick_project,
+    send_message,
+    show_thread,
+    start_quick,
+    start_thread,
+)
+
+
+def _read_message(args: argparse.Namespace) -> str:
+    if args.stdin or args.message == "-":
+        return sys.stdin.read()
+    if args.message is None:
+        raise SystemExit("Either --message or --stdin is required.")
+    return args.message
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="t3-launcher-cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("ensure-quick", help="Create and register the Quick project if needed.")
+
+    p_quick = sub.add_parser("quick", help="Start a thread in the Quick project.")
+    p_quick.add_argument("message", nargs="?", help="Prompt text, or '-' to read from stdin.")
+    p_quick.add_argument("--stdin", action="store_true", help="Read prompt text from stdin.")
+    p_quick.add_argument("--no-wait", action="store_true", help="Return once the thread starts.")
+    p_quick.add_argument("--no-generate-title", action="store_true", help="Skip title generation.")
+
+    p_start = sub.add_parser("start", help="Start a thread in a project.")
+    p_start.add_argument("project", help="Project id or folder path.")
+    p_start.add_argument("message", nargs="?", help="Prompt text, or '-' to read from stdin.")
+    p_start.add_argument("--stdin", action="store_true", help="Read prompt text from stdin.")
+    p_start.add_argument("--worktree", help="Git ref to base a new worktree on.")
+    p_start.add_argument("--no-wait", action="store_true", help="Return once the thread starts.")
+    p_start.add_argument("--no-generate-title", action="store_true", help="Skip title generation.")
+
+    p_send = sub.add_parser("send", help="Send a follow-up message to a thread.")
+    p_send.add_argument("thread_id", help="Thread id.")
+    p_send.add_argument("message", nargs="?", help="Message text, or '-' to read from stdin.")
+    p_send.add_argument("--stdin", action="store_true", help="Read message text from stdin.")
+    p_send.add_argument("--no-wait", action="store_true", help="Return once the message is queued.")
+
+    p_show = sub.add_parser("show", help="Show thread state and latest messages.")
+    p_show.add_argument("thread_id", help="Thread id.")
+    p_show.add_argument("--messages", type=int, default=None, help="Number of latest messages.")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "ensure-quick":
+        res = ensure_quick_project()
+        print(json.dumps(res.to_dict()))
+        return 0 if res.ok else 1
+
+    if args.command == "quick":
+        msg = _read_message(args)
+        res = start_quick(
+            msg,
+            wait=not args.no_wait,
+            generate_title=not args.no_generate_title,
+        )
+        print(json.dumps(res.to_dict()))
+        return res.exit_code
+
+    if args.command == "start":
+        msg = _read_message(args)
+        res = start_thread(
+            args.project,
+            msg,
+            worktree=args.worktree,
+            wait=not args.no_wait,
+            generate_title=not args.no_generate_title,
+        )
+        print(json.dumps(res.to_dict()))
+        return res.exit_code
+
+    if args.command == "send":
+        msg = _read_message(args)
+        res = send_message(
+            args.thread_id,
+            msg,
+            wait=not args.no_wait,
+        )
+        print(json.dumps(res.to_dict()))
+        return res.exit_code
+
+    if args.command == "show":
+        res = show_thread(args.thread_id, messages=args.messages)
+        print(json.dumps(res.to_dict()))
+        return res.exit_code
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
