@@ -1,6 +1,6 @@
 # t3-quick-launcher: v1 spec
 
-Status: design confirmed 2026-12-02. Not built yet. Build step 1 done the same day (see "Step 1 results").
+Status: design confirmed 2026-12-02. Not built yet. Build steps 1 and 2 done the same day (see "Step 1 results" and "Step 2 results").
 
 ## Purpose
 
@@ -60,7 +60,7 @@ Runs sent with `Ctrl+Enter` do not return to the pop-up. They only notify.
 | **Reply** | Appears all at once, as formatted and scrollable Markdown, with a Copy button |
 | **Parallel runs** | Allowed |
 | **Approvals and questions** | The pop-up says "needs you". You answer in T3 |
-| **Open in T3** | Opens the project. The pop-up shows the thread title so you can find it |
+| **Open in T3** | Brings T3 to the front on the project's "New thread" screen. The pop-up shows the thread title so you can find it |
 | **Notifications** | Finished, failed or "needs you", for runs you are not viewing in the pop-up. Clicking offers "Open in T3" |
 
 ## Failures
@@ -99,7 +99,7 @@ Runs sent with `Ctrl+Enter` do not return to the pop-up. They only notify.
 | Follow-up | `t3 thread send <thread> <message> --wait` |
 | Thread state and messages | `t3 thread show <thread> --json` |
 | Create Quick | `t3 project add ~/Projects/quick --title Quick` |
-| Open in T3 | `t3 app <project folder>` |
+| Open in T3 | `t3 app <project folder>`, then on success a KWin script that focuses the T3 window |
 
 With `--wait`, exit code 1 means the run failed and 2 means it waits for an answer.
 
@@ -196,6 +196,53 @@ Top-level keys: `thread`, `messages`, `error`.
 | Follow-up with `thread send` | Stayed in the same worktree |
 
 The Quick project therefore runs in its own folder only while `~/Projects/quick` is not a git repository (or if T3's setting for it is changed).
+
+## Step 2 results
+
+Tested on `tinydell` on 2026-12-02, Desktop app and CLI `0.1.14-nightly.20261202.5611`, in throwaway projects, with `T3CODE_*` variables from the calling agent removed. Sources: CLI output, screenshots, window state read from KWin by script, T3's database read read-only, and the app's bundled code where marked "code".
+
+### T3 open
+
+| Case | Result |
+|---|---|
+| Folder that is not yet a project | **Adds it as a project**, then shows that project's empty "New thread" screen. Exit 0 |
+| Project with an existing thread | Shows the empty "New thread" screen, **not the thread**. The thread is listed under the project in the sidebar |
+| Repeated calls for one project | Same unsent draft thread each time (same `threadId` on 3 requests, with another project opened in between) |
+| T3 behind another window | **Stays behind.** KWin marks the window as demanding attention. The view inside T3 still changes |
+| T3 minimized | **Stays minimized**, marked as demanding attention |
+| T3 already focused | The view changes to the project |
+
+- Output on success: `Opened <folder> in T3 Code.` The CLI prints no ids.
+- The control socket's reply holds `projectId` and `threadId` (the draft). The request holds only a folder and a platform, so a thread cannot be asked for (code).
+- An archived project is unarchived when opened (code, not tested).
+- The calls came from a background process. A call from the focused pop-up was not tested. The request carries no window activation token (code), so we expect the same result.
+- A KWin script setting `workspace.activeWindow` did bring T3 forward and unminimize it (with `minimized = false`). This is not part of the design.
+
+### T3 closed
+
+T3 Desktop was quit with `SIGTERM`. The background service (`~/.t3`) was left alone.
+
+| Case | Result |
+|---|---|
+| `t3 app` with T3 closed | Exit 1 in under 1 s, `DesktopAppUnreachableError` and a stack trace on stderr |
+| Does it start T3? | **No.** No T3 Desktop process 20 s later |
+| Control socket | Removed when T3 quit |
+| Starting T3, then retrying `t3 app` | The control socket was ready about 1 s after launch. A retry succeeded 4 s after launch |
+| View after that cold start | T3 **in front and focused**, on the project's empty "New thread" screen, cursor in the input box |
+| Unsent draft thread across the restart | Same `threadId` as before |
+
+- T3 was started with `systemd-run --user`, running the same command as `~/.local/share/applications/t3code.desktop`.
+- The screen was off during the test. Focus was read from KWin at the time. The view was captured about 7 minutes later, after waking the screen.
+- One cold start was timed.
+
+### Decision: the launcher focuses T3 (2026-12-02)
+
+With T3 already running, `t3 app` does not bring the window forward, so the launcher does it with a KWin script.
+
+- Script body that worked in the test, on the window with `resourceClass` `com.t3tools.T3Code`: `w.minimized = false; workspace.activeWindow = w;`
+- Loaded with `qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript <file> <name>`, run with `org.kde.kwin.Script.run` on `/Scripting/Script<id>`, then `unloadScript <name>`.
+- KDE only. On other compositors the window is expected to stay where it is.
+- Not tested from the pop-up itself. Check it in build step 5.
 
 ## Not in v1
 
