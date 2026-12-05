@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     p_quick = sub.add_parser("quick", help="Start a thread in the Quick project.")
     p_quick.add_argument("message", nargs="?", help="Prompt text, or '-' to read from stdin.")
     p_quick.add_argument("--stdin", action="store_true", help="Read prompt text from stdin.")
+    p_quick.add_argument("--provider", help="Provider instance id override (use with --model).")
+    p_quick.add_argument("--model", help="Model slug override.")
     p_quick.add_argument("--no-wait", action="store_true", help="Return once the thread starts.")
     p_quick.add_argument("--no-generate-title", action="store_true", help="Skip title generation.")
 
@@ -45,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     p_start.add_argument("message", nargs="?", help="Prompt text, or '-' to read from stdin.")
     p_start.add_argument("--stdin", action="store_true", help="Read prompt text from stdin.")
     p_start.add_argument("--worktree", help="Git ref to base a new worktree on.")
+    p_start.add_argument("--provider", help="Provider instance id override (use with --model).")
+    p_start.add_argument("--model", help="Model slug override.")
     p_start.add_argument("--no-wait", action="store_true", help="Return once the thread starts.")
     p_start.add_argument("--no-generate-title", action="store_true", help="Skip title generation.")
 
@@ -69,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         msg = _read_message(args)
         res = start_quick(
             msg,
+            provider=args.provider,
+            model=args.model,
             wait=not args.no_wait,
             generate_title=not args.no_generate_title,
         )
@@ -81,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
             args.project,
             msg,
             worktree=args.worktree,
+            provider=args.provider,
+            model=args.model,
             wait=not args.no_wait,
             generate_title=not args.no_generate_title,
         )

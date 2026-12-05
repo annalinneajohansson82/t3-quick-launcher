@@ -17,6 +17,11 @@ from typing import Callable, Mapping, Sequence
 DEFAULT_T3_BIN = Path.home() / ".t3-desktop" / "bin" / "t3"
 DEFAULT_BASE_DIR = Path.home() / ".t3-desktop"
 DEFAULT_QUICK_DIR = Path.home() / "Projects" / "quick"
+# Temporary development default to avoid burning paid tokens while testing.
+# Clear T3_LAUNCHER_PROVIDER and T3_LAUNCHER_MODEL (or set both to None) to
+# fall back to the project/T3 default model.
+DEV_DEFAULT_PROVIDER = "opencode"
+DEV_DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 QUICK_TITLE = "Quick"
 QUICK_INSTRUCTIONS = (
     "# Quick\n\n"
@@ -36,11 +41,20 @@ UNREACHABLE_MARKERS = (
 )
 
 
+def _env_opt(source: Mapping[str, str], key: str, default: str | None) -> str | None:
+    if key not in source:
+        return default
+    value = source[key].strip()
+    return value or None
+
+
 @dataclass(frozen=True)
 class T3Config:
     bin_path: Path = DEFAULT_T3_BIN
     base_dir: Path = DEFAULT_BASE_DIR
     quick_dir: Path = DEFAULT_QUICK_DIR
+    provider: str | None = DEV_DEFAULT_PROVIDER
+    model: str | None = DEV_DEFAULT_MODEL
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "T3Config":
@@ -49,6 +63,8 @@ class T3Config:
             bin_path=Path(source.get("T3_LAUNCHER_BIN", str(DEFAULT_T3_BIN))).expanduser(),
             base_dir=Path(source.get("T3_LAUNCHER_BASE_DIR", str(DEFAULT_BASE_DIR))).expanduser(),
             quick_dir=Path(source.get("T3_LAUNCHER_QUICK_DIR", str(DEFAULT_QUICK_DIR))).expanduser(),
+            provider=_env_opt(source, "T3_LAUNCHER_PROVIDER", DEV_DEFAULT_PROVIDER),
+            model=_env_opt(source, "T3_LAUNCHER_MODEL", DEV_DEFAULT_MODEL),
         )
 
 
@@ -359,6 +375,8 @@ def start_thread(
     message: str,
     *,
     worktree: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
     wait: bool = True,
     generate_title: bool = True,
     config: T3Config | None = None,
@@ -366,9 +384,18 @@ def start_thread(
 ) -> RunResult:
     """Start a new thread in `project`."""
     cfg = config or T3Config.from_env()
+    effective_provider = cfg.provider if provider is None else (provider or None)
+    effective_model = cfg.model if model is None else (model or None)
+    if effective_provider and not effective_model:
+        raise ValueError("provider requires model to be set")
+
     argv = _base_cmd(cfg, "thread", "start") + ["--json"]
     if generate_title:
         argv.append("--generate-title")
+    if effective_provider:
+        argv.extend(["--provider", effective_provider])
+    if effective_model:
+        argv.extend(["--model", effective_model])
     if worktree:
         argv.extend(["--worktree", worktree])
     if wait:
@@ -454,6 +481,8 @@ def show_thread(
 def start_quick(
     message: str,
     *,
+    provider: str | None = None,
+    model: str | None = None,
     wait: bool = True,
     generate_title: bool = True,
     config: T3Config | None = None,
@@ -473,6 +502,8 @@ def start_quick(
         quick.path,
         message,
         worktree=None,
+        provider=provider,
+        model=model,
         wait=wait,
         generate_title=generate_title,
         config=cfg,

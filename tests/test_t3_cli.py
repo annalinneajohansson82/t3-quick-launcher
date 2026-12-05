@@ -12,6 +12,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from t3_launcher.cli import (
     CommandOutput,
+    DEV_DEFAULT_MODEL,
+    DEV_DEFAULT_PROVIDER,
     QUICK_TITLE,
     T3Config,
     clean_env,
@@ -73,6 +75,10 @@ class TestT3CliWrapper(unittest.TestCase):
                 "/fake/base",
                 "--json",
                 "--generate-title",
+                "--provider",
+                DEV_DEFAULT_PROVIDER,
+                "--model",
+                DEV_DEFAULT_MODEL,
                 "--worktree",
                 "abc123",
                 "--wait",
@@ -225,6 +231,32 @@ class TestT3CliWrapper(unittest.TestCase):
             self.assertEqual(res.thread_id, "mcp:789")
             self.assertEqual(len(runner.calls), 2)
             self.assertNotIn("--worktree", runner.calls[1][0])
+            self.assertIn("--provider", runner.calls[1][0])
+            self.assertIn(DEV_DEFAULT_PROVIDER, runner.calls[1][0])
+            self.assertIn("--model", runner.calls[1][0])
+            self.assertIn(DEV_DEFAULT_MODEL, runner.calls[1][0])
+
+    def test_config_from_env_defaults_and_clearing_dev_model(self):
+        default_cfg = T3Config.from_env({})
+        self.assertEqual(default_cfg.provider, DEV_DEFAULT_PROVIDER)
+        self.assertEqual(default_cfg.model, DEV_DEFAULT_MODEL)
+
+        cleared_cfg = T3Config.from_env({"T3_LAUNCHER_PROVIDER": "", "T3_LAUNCHER_MODEL": ""})
+        self.assertIsNone(cleared_cfg.provider)
+        self.assertIsNone(cleared_cfg.model)
+
+        payload = {"threadId": "mcp:999", "runId": "run:10", "status": "completed", "reply": "ok", "error": None}
+        runner = FakeRunner([CommandOutput(0, json.dumps(payload), "")])
+        start_thread("/proj", "Hi", config=cleared_cfg, runner=runner)
+        argv = runner.calls[0][0]
+        self.assertNotIn("--provider", argv)
+        self.assertNotIn("--model", argv)
+
+    def test_start_thread_rejects_provider_without_model(self):
+        cfg = T3Config(bin_path=Path("/fake/t3"), base_dir=Path("/fake/base"), provider="opencode", model=None)
+        runner = FakeRunner([])
+        with self.assertRaises(ValueError):
+            start_thread("/proj", "Hi", config=cfg, runner=runner)
 
 
 if __name__ == "__main__":
