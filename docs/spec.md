@@ -55,7 +55,7 @@ Runs sent with `Ctrl+Enter` do not return to the pop-up. They only notify.
 
 | Topic | Behaviour |
 |---|---|
-| **Model** | The project's default, otherwise the T3 default (`claude-sonnet-5-5` on 2026-12-02). During development, the CLI wrapper defaults to `opencode` / `opencode/deepseek-v4.1-flash-free` (override with `T3_LAUNCHER_PROVIDER` / `T3_LAUNCHER_MODEL`, or set both to empty to use the project/T3 default) |
+| **Model** | The project's default, otherwise the T3 default (`claude-sonnet-5-5` on 2026-12-02). During development, the CLI wrapper defaults to `opencode` / `opencode/nemotron-3.5-lightning-free` (override with `T3_LAUNCHER_PROVIDER` / `T3_LAUNCHER_MODEL`, or set both to empty to use the project/T3 default) |
 | **Title** | Generated from the message |
 | **Reply** | Appears all at once, as formatted and scrollable Markdown, with a Copy button |
 | **Parallel runs** | Allowed |

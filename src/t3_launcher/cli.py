@@ -21,7 +21,7 @@ DEFAULT_QUICK_DIR = Path.home() / "Projects" / "quick"
 # Clear T3_LAUNCHER_PROVIDER and T3_LAUNCHER_MODEL (or set both to None) to
 # fall back to the project/T3 default model.
 DEV_DEFAULT_PROVIDER = "opencode"
-DEV_DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
+DEV_DEFAULT_MODEL = "opencode/nemotron-3.5-lightning-free"
 QUICK_TITLE = "Quick"
 QUICK_INSTRUCTIONS = (
     "# Quick\n\n"
